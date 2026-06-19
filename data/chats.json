@@ -1,27 +1,14 @@
 {
-    "default": {
-        "title": "Hey",
+    "8eab7f0d": {
+        "title": "Recursion",
         "messages": [
             {
                 "role": "user",
-                "content": "Hey"
+                "content": "Explain recursion with an example"
             },
             {
                 "role": "assistant",
-                "content": "Hello! How can I help you today?"
-            }
-        ]
-    },
-    "8e1b3400": {
-        "title": "What's your name? and how",
-        "messages": [
-            {
-                "role": "user",
-                "content": "What's your name? and how can you help me?"
-            },
-            {
-                "role": "assistant",
-                "content": "Hello there!\n\nI don't have a name. I am a large language model, trained by Google.\n\nI can help you with a wide variety of tasks and provide information on countless topics. Here are some examples of how I can assist you:\n\n*   **Answering Questions:** I can provide information and explanations on almost any subject you can think of, from science and history to current events and technology.\n*   **Generating Text:** I can help you write emails, essays, creative stories, code, marketing copy, summaries, and much more.\n*   **Brainstorming and Ideation:** If you're stuck for ideas, I can help you brainstorm concepts, solutions, or creative angles for projects.\n*   **Summarizing Information:** I can condense long articles, documents, or conversations into key points.\n*   **Learning and Explaining:** I can break down complex topics into simpler terms, provide tutorials, or help you understand new concepts.\n*   **Language Tasks:** I can help with grammar checks, proofreading, explaining word meanings, and even basic translation.\n*   **Problem Solving:** I can help you think through problems, outline steps, or suggest potential solutions.\n\nFeel free to ask me anything, or tell me what you need assistance with, and I'll do my best to help!"
+                "content": "Recursion is a programming technique where a function calls itself to solve a problem. It breaks down a problem into smaller, identical subproblems until it reaches a simple base case that can be solved directly.\n\nTwo essential parts of a recursive function:\n1.  **Base Case:** The condition that stops the recursion. Without it, the function would call itself indefinitely (leading to a stack overflow).\n2.  **Recursive Step:** The part where the function calls itself with a modified input, moving closer to the base case.\n\n---\n\n**Example: Calculating Factorial (n!)**\n\nThe factorial of a non-negative integer `n` is the product of all positive integers less than or equal to `n`.\n*   `n! = n * (n-1) * (n-2) * ... * 1`\n*   `0! = 1` (by definition)\n\nLet's look at `3!`:\n`3! = 3 * 2 * 1 = 6`\n\nNotice how `3! = 3 * (2!)` and `2! = 2 * (1!)` and `1! = 1 * (0!)`. This self-referential property makes it suitable for recursion.\n\n**Recursive Definition:**\n*   **Base Case:** If `n` is `0`, `factorial(n)` is `1`.\n*   **Recursive Step:** If `n` is greater than `0`, `factorial(n)` is `n * factorial(n-1)`.\n\n**Python Example:**\n\n```python\ndef factorial(n):\n    # Base Case: When n is 0, we stop and return 1\n    if n == 0:\n        return 1\n    # Recursive Step: Call factorial with n-1\n    else:\n        return n * factorial(n - 1)\n\nprint(factorial(3)) # Output: 6\n```\n\n**How `factorial(3)` works:**\n\n1.  `factorial(3)` is called.\n    *   `n` is `3` (not `0`), so it goes to the `else` block.\n    *   Returns `3 * factorial(2)`\n2.  `factorial(2)` is called (from step 1).\n    *   `n` is `2` (not `0`), so it goes to the `else` block.\n    *   Returns `2 * factorial(1)`\n3.  `factorial(1)` is called (from step 2).\n    *   `n` is `1` (not `0`), so it goes to the `else` block.\n    *   Returns `1 * factorial(0)`\n4.  `factorial(0)` is called (from step 3).\n    *   `n` is `0`, so it hits the **base case**.\n    *   Returns `1`\n5.  Now the calls unwind:\n    *   Step 3 receives `1` from `factorial(0)`. Calculates `1 * 1 = 1`. Returns `1`.\n    *   Step 2 receives `1` from `factorial(1)`. Calculates `2 * 1 = 2`. Returns `2`.\n    *   Step 1 receives `2` from `factorial(2)`. Calculates `3 * 2 = 6`. Returns `6`.\n\nThe final result `6` is returned."
             }
         ]
     }

@@ -4,236 +4,197 @@ from dotenv import load_dotenv
 import os
 import json
 import uuid
+from fpdf import FPDF
 
-# -------------------------
-# Load Environment
-# -------------------------
+# -----------------------
+# CONFIG
+# -----------------------
 
 load_dotenv()
+genai.configure(api_key=os.getenv("GEMINI_API_KEY"))
 
-genai.configure(
-    api_key=os.getenv("GEMINI_API_KEY")
-)
+model = genai.GenerativeModel("gemini-2.5-flash")
 
-model = genai.GenerativeModel(
-    "gemini-2.5-flash"
-)
+st.set_page_config(page_title=" AI Chatbot", page_icon="🤖", layout="wide")
 
-# -------------------------
-# Load System Prompt
-# -------------------------
+# -----------------------
+# STORAGE
+# -----------------------
 
-with open(
-    "prompts/system_prompt.txt",
-    "r",
-    encoding="utf-8"
-) as file:
-
-    SYSTEM_PROMPT = file.read()
-
-# -------------------------
-# Chat Storage
-# -------------------------
-
-CHAT_FILE = "data/chats.json"
+FILE = "data/chats.json"
 
 def load_chats():
-
     try:
-
-        with open(
-            CHAT_FILE,
-            "r",
-            encoding="utf-8"
-        ) as file:
-
-            return json.load(file)
-
+        return json.load(open(FILE, "r"))
     except:
+        return {}
 
-        return {
-            "default": {
-                "title": "New Chat",
-                "messages": []
-            }
-        }
+def save_chats(data):
+    json.dump(data, open(FILE, "w"), indent=4)
 
-def save_chats(chats):
-
-    with open(
-        CHAT_FILE,
-        "w",
-        encoding="utf-8"
-    ) as file:
-
-        json.dump(
-            chats,
-            file,
-            indent=4
-        )
-
-# -------------------------
-# Session State
-# -------------------------
+# -----------------------
+# SESSION STATE
+# -----------------------
 
 if "chats" not in st.session_state:
-
     st.session_state.chats = load_chats()
 
 if "current_chat" not in st.session_state:
+    st.session_state.current_chat = None
 
-    st.session_state.current_chat = "default"
+if "rename_id" not in st.session_state:
+    st.session_state.rename_id = None
 
-# -------------------------
-# Page
-# -------------------------
+# create first chat
+if not st.session_state.chats:
+    cid = str(uuid.uuid4())[:8]
+    st.session_state.chats[cid] = {"title": "New Chat", "messages": []}
+    st.session_state.current_chat = cid
+    save_chats(st.session_state.chats)
 
-st.set_page_config(
-    page_title="AI Chatbot",
-    page_icon="🤖"
-)
+if st.session_state.current_chat not in st.session_state.chats:
+    st.session_state.current_chat = list(st.session_state.chats.keys())[0]
 
-st.title("🤖 AI Chatbot")
+chat_id = st.session_state.current_chat
+messages = st.session_state.chats[chat_id]["messages"]
 
-# -------------------------
-# Sidebar
-# -------------------------
+# -----------------------
+# PDF EXPORT
+# -----------------------
+
+def export_pdf(messages, title):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Arial", size=12)
+
+    pdf.cell(200, 10, txt=title, ln=True, align="C")
+    pdf.ln(10)
+
+    for m in messages:
+        pdf.multi_cell(0, 10, f"{m['role']}: {m['content']}")
+        pdf.ln(2)
+
+    file = "chat.pdf"
+    pdf.output(file)
+    return file
+
+# -----------------------
+# SIDEBAR
+# -----------------------
 
 with st.sidebar:
+    st.title("💬 Chats")
 
-    st.header("Chats")
+    search = st.text_input("🔍 Search")
 
     if st.button("➕ New Chat"):
-
-        chat_id = str(
-            uuid.uuid4()
-        )[:8]
-
-        st.session_state.chats[chat_id] = {
-            "title": "New Chat",
-            "messages": []
-        }
-
-        st.session_state.current_chat = chat_id
-
-        save_chats(
-            st.session_state.chats
-        )
-
+        cid = str(uuid.uuid4())[:8]
+        st.session_state.chats[cid] = {"title": "New Chat", "messages": []}
+        st.session_state.current_chat = cid
+        save_chats(st.session_state.chats)
         st.rerun()
 
     st.divider()
 
-    for chat_id, chat in st.session_state.chats.items():
+    for cid, chat in st.session_state.chats.items():
 
-        if st.button(
-            chat["title"],
-            key=chat_id
-        ):
+        if search and search.lower() not in chat["title"].lower():
+            continue
 
-            st.session_state.current_chat = chat_id
+        col1, col2, col3 = st.columns([4,1,1])
 
-            st.rerun()
+        with col1:
+            if st.button(chat["title"], key=f"open_{cid}"):
+                st.session_state.current_chat = cid
+                st.rerun()
 
-# -------------------------
-# Current Chat
-# -------------------------
+        with col2:
+            if st.button("✏️", key=f"r_{cid}"):
+                st.session_state.rename_id = cid
 
-chat_id = st.session_state.current_chat
+        with col3:
+            if st.button("🗑", key=f"d_{cid}"):
+                del st.session_state.chats[cid]
 
-messages = st.session_state.chats[
-    chat_id
-]["messages"]
+                if st.session_state.chats:
+                    st.session_state.current_chat = list(st.session_state.chats.keys())[0]
+                else:
+                    new_id = str(uuid.uuid4())[:8]
+                    st.session_state.chats[new_id] = {"title": "New Chat", "messages": []}
+                    st.session_state.current_chat = new_id
 
-# -------------------------
-# Display Messages
-# -------------------------
+                save_chats(st.session_state.chats)
+                st.rerun()
+
+    # rename box
+    if st.session_state.rename_id:
+        rid = st.session_state.rename_id
+        new_name = st.text_input("Rename Chat", value=st.session_state.chats[rid]["title"])
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+            if st.button("Save"):
+                st.session_state.chats[rid]["title"] = new_name
+                save_chats(st.session_state.chats)
+                st.session_state.rename_id = None
+                st.rerun()
+
+        with col2:
+            if st.button("Cancel"):
+                st.session_state.rename_id = None
+                st.rerun()
+
+# -----------------------
+# HEADER + TOOLBAR
+# -----------------------
+
+st.title(st.session_state.chats[chat_id]["title"])
+
+col1, col2 = st.columns([1,5])
+
+with col1:
+    if st.button("📥 Export PDF"):
+        file = export_pdf(messages, st.session_state.chats[chat_id]["title"])
+        with open(file, "rb") as f:
+            st.download_button("Download", f, file_name="chat.pdf")
+
+# -----------------------
+# CHAT DISPLAY
+# -----------------------
 
 for msg in messages:
+    with st.chat_message(msg["role"]):
+        st.markdown(msg["content"])
 
-    with st.chat_message(
-        msg["role"]
-    ):
+# -----------------------
+# INPUT
+# -----------------------
 
-        st.write(
-            msg["content"]
-        )
-
-# -------------------------
-# User Input
-# -------------------------
-
-user_input = st.chat_input(
-    "Type your message..."
-)
+user_input = st.chat_input("Message AI...")
 
 if user_input:
 
-    messages.append(
-        {
-            "role": "user",
-            "content": user_input
-        }
-    )
+    messages.append({"role": "user", "content": user_input})
 
-    recent_messages = messages[-5:]
-
-    conversation = ""
-
-    for msg in recent_messages:
-
-        conversation += (
-            f"{msg['role']}: "
-            f"{msg['content']}\n"
-        )
+    context = "\n".join([f"{m['role']}: {m['content']}" for m in messages[-12:]])
 
     prompt = f"""
-{SYSTEM_PROMPT}
+You are a helpful AI assistant.
+Reply naturally and clearly.
 
 Conversation:
-{conversation}
+{context}
 """
 
-    try:
+    with st.chat_message("assistant"):
+        response = model.generate_content(prompt)
+        reply = response.text
+        st.markdown(reply)
 
-        response = model.generate_content(
-            prompt
-        )
+    messages.append({"role": "assistant", "content": reply})
 
-        bot_reply = response.text
-
-    except Exception:
-
-        bot_reply = """
-⚠️ API limit reached.
-
-Please try again later.
-"""
-
-    messages.append(
-        {
-            "role": "assistant",
-            "content": bot_reply
-        }
-    )
-
-    # Auto rename first chat message
-
-    if (
-        st.session_state.chats[chat_id]["title"]
-        == "New Chat"
-    ):
-
-        st.session_state.chats[chat_id][
-            "title"
-        ] = user_input[:25]
-
-    st.session_state.chats[
-        chat_id
-    ]["messages"] = messages
-
-    save_chats(
-        st.session_state.chats
-    )
+    st.session_state.chats[chat_id]["messages"] = messages
+    save_chats(st.session_state.chats)
 
     st.rerun()
